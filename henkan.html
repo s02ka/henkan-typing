@@ -106,6 +106,7 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:700;padding:0 0 4px}
 <li><b>小文字だけの単語</b>：pingやcmdは、ローマ字のまま打って<kbd>F10</kbd>を押すと半角の小文字になります。</li>
 </ul></section></section>
 <style>
+#used{margin:16px 0 0;font-size:15px}
 #big{display:flex;gap:10px 30px;align-items:end;flex-wrap:wrap}#big .num{font-size:clamp(46px,9vw,76px);line-height:1}#big p{margin:0;font-weight:700}
 dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px 18px;margin:16px 0;padding:14px 0;border-block:2px solid var(--line)}dt{font-size:14px}dd{margin:0;font-size:24px;font-weight:700}
 #cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px 32px;margin-top:18px}h2{font-size:18px;margin:0 0 8px}
@@ -113,6 +114,7 @@ dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10p
 </style>
 <section class="pane" id="over" hidden><div id="big"><div><span id="ot"></span><br><b class="num" id="os"></b></div><p id="on"></p></div>
 <div class="act"><button class="go" id="retry" type="button">もう一度（Enter）</button><button id="rev" type="button">間違えたお題を復習</button><button id="back" type="button">設定に戻る（Esc）</button></div>
+<p id="used"></p>
 <dl id="stat"></dl><div id="cols"><div><h2>誤変換と誤字</h2><ul id="miss"></ul></div></div></section>
 </main>
 <script>
@@ -296,6 +298,7 @@ $('plot').addEventListener('pointerleave',()=>{if(pts.length){$('tip').hidden=tr
 function best(){$('trend').hidden=false;chart();const r=S.rec[recKey()];$('best').textContent=r?'この設定の自己ベスト '+r.best+'点':'この設定の記録はまだありません'}
 
 // ---- 結果 ----
+const used=()=>'今回の設定：'+[OPT.g[1][S.set.g],OPT.l[1][S.set.l],OPT.t[1][S.set.t],'速さ '+OPT.v[1][S.set.v],'よみがな'+(S.set.r==='y'?'あり':'なし'),OPT.d[1][S.set.d]].join('、');
 function finish(){
   sEnd();
   cancelAnimationFrame(raf);clearInput(false);show('over');run.innerHTML='';$('pop').textContent='';
@@ -306,7 +309,7 @@ function finish(){
     r.best=Math.max(r.best,G.score);r.h=[...r.h,G.score].slice(-30);save();
     chart();
   }
-  $('trend').hidden=R;$('ot').textContent=R?'復習完了':'得点';$('os').textContent=R?G.ok+'問':G.score;$('on').textContent=note;
+  $('trend').hidden=R;$('used').hidden=R;$('used').textContent=used();$('ot').textContent=R?'復習完了':'得点';$('os').textContent=R?G.ok+'問':G.score;$('on').textContent=note;
   $('stat').innerHTML=[['正解',G.ok+'問'],['一発変換率',G.judged?Math.round(G.first/G.judged*100)+'%':'なし'],['最大コンボ',G.max],['打鍵速度',(G.keys/sec).toFixed(1)+' 打/秒'],['打ち直し',G.bs+'回'],['裁断・スキップ',G.lost+'・'+G.skip]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
   $('miss').innerHTML=G.log.length?G.log.map(([a,b])=>`<li>${esc(a)} → <s>${esc(b)}</s></li>`).join(''):'<li>ありません</li>';
   $('rev').hidden=!G.bad.size;$('rev').textContent='間違い・裁断の'+G.bad.size+'問を復習';
