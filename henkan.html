@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>変換タイピング</title>
+<meta name="claude:search" content="日本語IMEで漢字変換まで含めて判定する短文タイピングゲーム。ビジネス、IT、敬語、会議、四字熟語など半角英数まじりなど7ジャンル。30・60・90秒が選べ、得点の推移が折れ線グラフで見える。ベルトを流れる書類のお題をローマ字で打って変換し、シュレッダーに入る前に確定する。封筒の黄色い背景と朱色のはんこが目印。漢字変換タイピング、流れ系タイピング練習。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Dela+Gothic+One&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6c531,#3a2c08);--ink:light-dark(#1d1810,#fff3cf);--card:light-dark(#fffdf6,#241c09);--line:light-dark(#1d1810,#b99a45);--red:light-dark(#c9240f,#ff7a5e);--stamp:#d42a14;--belt:light-dark(#2c2a27,#14110a);--roll:light-dark(#77716a,#5b5238);--wall:light-dark(#ffd95e,#4b3a0e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "BIZ UDPGothic","Yu Gothic UI","Hiragino Sans",sans-serif;overflow-x:clip}
+h1,.num{font-family:"Dela Gothic One","BIZ UDPGothic","Yu Gothic UI",sans-serif;font-weight:400}
+main{min-height:100%;display:flex;flex-direction:column}
+button{font:inherit;font-weight:700;line-height:1.2;min-height:44px;padding:8px 18px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+button.go{background:var(--stamp);border-color:var(--stamp);color:#fff;font-size:18px;padding:12px 30px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+kbd{font:inherit;font-weight:700;font-size:14px;line-height:1;border:1px solid currentColor;border-radius:4px;padding:2px 6px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>
+header{display:flex;align-items:center;gap:8px 24px;padding:12px max(16px,4vw);flex-wrap:wrap}
+h1{font-size:clamp(22px,3.4vw,34px);line-height:1.05;margin:0;margin-right:auto}
+#hud{display:flex;gap:22px;align-items:baseline}#hud .num{font-size:28px;line-height:1;margin-left:5px;font-variant-numeric:tabular-nums}
+#snd{padding:8px 12px;font-size:14px}
+</style>
+<header><h1>変換タイピング</h1>
+<div id="hud" hidden><span><span id="tl">残り</span><b class="num" id="time">90</b></span><span>得点<b class="num" id="score">0</b></span><span>コンボ<b class="num" id="combo">0</b></span></div>
+<button id="snd" type="button" aria-pressed="true">音 オン</button></header>
+<style>
+#stage{position:relative;height:clamp(300px,50vh,440px);overflow:hidden;background:linear-gradient(var(--wall) 0 100%);border-block:3px solid var(--line)}
+main:has(>#home:not([hidden]),>#over:not([hidden]))>#stage{height:200px}
+#belt{position:absolute;inset:auto 0 0;height:62px;background:var(--belt);border-top:6px solid var(--roll)}
+#belt i{position:absolute;inset:12px 0 auto;height:32px;background:radial-gradient(circle at 24px 16px,var(--belt) 5px,var(--roll) 6px 14px,transparent 15px) 0 0/48px 32px repeat-x}
+.slip{position:absolute;left:0;bottom:69px;background:#fffef9;color:#1d1810;padding:8px 26px 14px;border-radius:3px;box-shadow:5px 5px 0 #0003;white-space:nowrap;font-weight:700;line-height:1.75;will-change:transform;border-top:9px solid #3b74c4}
+.slip.i{border-color:#6a4c9c}.slip.k{border-color:#13806f}.slip.c{border-color:#b45309}.slip.y{border-color:#1d1810}.slip.e{border-color:#a21caf}.slip.h{border-color:var(--stamp)}
+.slip rt{font-size:max(12px,.4em);font-weight:400;color:#5b5140}.norb rt{visibility:hidden}
+.slip b{position:absolute;left:50%;top:50%;width:148px;height:148px;margin:-74px 0 0 -74px;border:8px solid var(--stamp);border-radius:50%;color:var(--stamp);display:grid;place-items:center;font:400 84px/1 "Dela Gothic One",sans-serif;white-space:nowrap;rotate:-14deg;background:#fffef9b3;animation:st .12s ease-in}
+.slip.ng b{width:96px;height:96px;margin:-48px 0 0 -48px;font-size:54px;border-radius:10px;border-color:#444;color:#444}
+@keyframes st{from{scale:2.6;opacity:0}}
+.slip{z-index:2}.slip.ghost{z-index:1}.ghost>span{opacity:.75}
+.shred{position:absolute;left:0;bottom:0;width:74px;height:190px;z-index:3}
+#mas{position:absolute;right:max(14px,3vw);bottom:66px;width:76px;height:112px;z-index:0;transform-origin:50% 100%}
+#mas.hit{animation:hit .28s}#mas.bad{animation:bad .35s}
+@keyframes hit{30%{transform:translateY(-34px)}60%{transform:scaleY(.8)}}
+@keyframes bad{25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}
+#mas .sad,#mas.bad .joy{display:none}#mas.bad .sad{display:inline}
+#pop{position:absolute;left:50%;top:14px;transform:translateX(-50%);font:400 22px/1.2 "Dela Gothic One",sans-serif;color:var(--red);z-index:4;white-space:nowrap}
+#pause{position:absolute;inset:0;z-index:9;background:var(--bg);display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center}
+#pause div{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}#pause p{margin:0;font-size:20px;font-weight:700}
+</style>
+<section id="stage" aria-label="ゲーム画面">
+<svg id="mas" viewBox="0 0 76 112" aria-hidden="true"><path d="M20 12q18-14 36 0l-3 40h-30z" fill="#a5451f"/><path d="M42 5q9 1 14 7l-3 40h-9z" fill="#7d2f12"/><rect x="10" y="50" width="56" height="44" rx="12" fill="#c4602f"/><path d="M52 50h2q12 0 12 12v20q0 12-12 12h-2z" fill="#9a4119"/><rect x="8" y="92" width="60" height="14" rx="3" fill="#d42a14"/><g fill="none" stroke="#1d1810" stroke-width="3.5" stroke-linecap="round"><path d="M27 66v5M47 66v5"/><path class="joy" d="M31 78q6 7 12 0"/><path class="sad" d="M31 83q6-7 12 0"/></g></svg>
+<div id="belt"><i></i></div><div id="run"></div>
+<svg class="shred" viewBox="0 0 74 190" aria-hidden="true"><rect y="46" width="66" height="144" fill="#4a5a63"/><rect x="52" y="46" width="14" height="144" fill="#35424a"/><path d="M0 34h74v22H0z" fill="#64757f"/><path d="M66 60v70" stroke="#11171a" stroke-width="7"/><circle cx="18" cy="74" r="5" fill="#ff5a3c"/><text x="28" y="112" fill="#fff" font-size="15" font-weight="700" text-anchor="middle" style="writing-mode:vertical-rl">裁断</text></svg>
+<div id="pop" aria-live="polite"></div>
+<div id="pause" hidden><p>一時停止中</p><div><button class="go" id="resume" type="button">再開</button><button id="again" type="button">最初から</button><button id="quit" type="button">終わる</button></div></div>
+</section>
+<style>
+.pane{width:100%;max-width:1000px;margin:0 auto;padding:18px max(16px,4vw) 28px}
+#msg{min-height:30px;font-size:18px;text-align:center;font-weight:700}#msg em{font-style:normal;color:var(--red);text-decoration:underline wavy;text-underline-offset:5px}
+#inp{display:block;width:100%;font:700 clamp(26px,4.6vw,42px)/1.35 "BIZ UDPGothic","Yu Gothic UI",sans-serif;text-align:center;padding:12px;border:3px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);margin:6px 0 12px}
+#inp.ng{border-color:var(--red)}#inp:focus{outline:3px solid var(--stamp);outline-offset:2px}
+.hint{display:flex;gap:10px 22px;justify-content:center;align-items:center;flex-wrap:wrap;font-size:14px}
+</style>
+<section class="pane" id="play" hidden><div id="msg" role="status"></div>
+<input id="inp" type="text" autocapitalize="off" lang="ja" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="ここに入力して変換">
+<div class="hint"><button id="skip" type="button" tabindex="-1"><kbd>Tab</kbd> スキップ</button><button id="stop" type="button" tabindex="-1"><kbd>Esc</kbd> 一時停止</button><span>確定した文字が一致すると次へ進みます</span></div></section>
+<style>
+#home p{margin:0 0 14px}#sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:12px 28px}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:700;padding:0 0 4px}
+.seg{display:flex;border:2px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg label{flex:1 1 auto;position:relative;text-align:center;cursor:pointer}.seg label+label{border-left:1px solid var(--line)}
+.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:grid;place-items:center;min-height:42px;padding:4px 6px;font-size:15px}
+.seg input:checked+span{background:var(--ink);color:var(--bg);font-weight:700}.seg input:focus-visible+span{outline:3px solid var(--stamp);outline-offset:-4px}
+#sets fieldset:first-child{grid-column:1/-1}
+@media(min-width:760px){#sets{grid-template-columns:repeat(6,minmax(0,1fr))}#sets fieldset{grid-column:span 3}#sets fieldset:nth-child(n+4){grid-column:span 2}}
+@media(max-width:759px){#sets fieldset:first-child .seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#sets fieldset:first-child .seg label{border:1px solid var(--line)}}
+.note{font-size:14px;margin:4px 0 0;min-height:22px}
+.act{display:flex;gap:12px 20px;align-items:center;flex-wrap:wrap;margin-top:16px}
+</style>
+<section class="pane" id="home"><p>流れてくる書類の文を打ち、漢字に変換して確定。シュレッダーに入る前に「済」を押しましょう。</p>
+<form id="sets"></form>
+<div class="act"><button class="go" id="start" type="button">はじめる（Enter）</button><span id="best"></span></div>
+<style>
+#trend{margin-top:22px;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:12px 16px 10px}#trend h2{margin:0}#trend h2 span{font-size:14px;font-weight:400;margin-left:10px}
+#plot{position:relative;height:190px}#plot svg{display:block;width:100%;height:100%}#plot text{font-size:13px;fill:var(--ink)}
+#tip{position:absolute;top:0;padding:4px 10px;background:var(--ink);color:var(--card);border-radius:6px;font-size:14px;white-space:nowrap;pointer-events:none;transform:translateX(-50%)}
+#trend summary{cursor:pointer;font-size:14px;min-height:32px;padding:6px 0}#tbl{margin:0;padding:0 0 6px 2em;columns:5 110px;font-size:14px}
+</style>
+<section id="trend"><h2>得点の推移<span id="tinfo"></span></h2><div id="plot"></div><details id="det"><summary>数字の一覧で見る</summary><ol id="tbl"></ol></details></section></section>
+<style>
+#big{display:flex;gap:10px 30px;align-items:end;flex-wrap:wrap}#big .num{font-size:clamp(46px,9vw,76px);line-height:1}#big p{margin:0;font-weight:700}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px 18px;margin:16px 0;padding:14px 0;border-block:2px solid var(--line)}dt{font-size:14px}dd{margin:0;font-size:24px;font-weight:700}
+#cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px 32px;margin-top:18px}h2{font-size:18px;margin:0 0 8px}
+#miss{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}#miss li{padding:6px 0;border-bottom:1px solid var(--line)}#miss s{color:var(--red);text-decoration:none;font-weight:700}
+</style>
+<section class="pane" id="over" hidden><div id="big"><div><span id="ot"></span><br><b class="num" id="os"></b></div><p id="on"></p></div>
+<div class="act"><button class="go" id="retry" type="button">もう一度（Enter）</button><button id="rev" type="button">間違えたお題を復習</button><button id="back" type="button">設定に戻る（Esc）</button></div>
+<dl id="stat"></dl><div id="cols"><div><h2>誤変換と誤字</h2><ul id="miss"></ul></div></div></section>
+</main>
+<script>
+{
+// お題：漢字{よみ} の形で書く。追加するときは | で区切って足すだけ
+const DATA={
+b:{w:'議事録{ぎじろく}|見積書{みつもりしょ}|請求書{せいきゅうしょ}|納品書{のうひんしょ}|稟議書{りんぎしょ}|打{う}ち合{あ}わせ|進捗報告{しんちょくほうこく}|業務連絡{ぎょうむれんらく}|人事異動{じんじいどう}|年末調整{ねんまつちょうせい}|有給休暇{ゆうきゅうきゅうか}|経費精算{けいひせいさん}|契約更新{けいやくこうしん}|取引先{とりひきさき}|担当者{たんとうしゃ}|懇親会{こんしんかい}|名刺交換{めいしこうかん}|領収書{りょうしゅうしょ}|注文書{ちゅうもんしょ}|契約書{けいやくしょ}|企画書{きかくしょ}|提案書{ていあんしょ}|報告書{ほうこくしょ}|始末書{しまつしょ}|発注書{はっちゅうしょ}|申請書{しんせいしょ}|就業規則{しゅうぎょうきそく}|福利厚生{ふくりこうせい}|勤務時間{きんむじかん}|残業申請{ざんぎょうしんせい}|在宅勤務{ざいたくきんむ}|営業部長{えいぎょうぶちょう}|経理担当{けいりたんとう}|株主総会{かぶぬしそうかい}|売上高{うりあげだか}|市場調査{しじょうちょうさ}|総務部{そうむぶ}',
+p:'資料{しりょう}を送付{そうふ}する|日程{にってい}を調整{ちょうせい}する|会議室{かいぎしつ}を予約{よやく}する|見積{みつ}もりを依頼{いらい}する|進捗{しんちょく}を共有{きょうゆう}する|契約書{けいやくしょ}を確認{かくにん}する|予算{よさん}を見直{みなお}す|議事録{ぎじろく}を回覧{かいらん}する|納期{のうき}を前倒{まえだお}しする|上司{じょうし}に相談{そうだん}する|請求書{せいきゅうしょ}を発行{はっこう}する|出張費{しゅっちょうひ}を精算{せいさん}する|来客{らいきゃく}を案内{あんない}する|電話{でんわ}を取{と}り次{つ}ぐ|課題{かだい}を洗{あら}い出{だ}す|担当者{たんとうしゃ}に引{ひ}き継{つ}ぐ|返信{へんしん}が遅{おく}れる|名刺{めいし}を交換{こうかん}する|受付{うけつけ}を済{す}ませる|伝票{でんぴょう}を処理{しょり}する|在庫{ざいこ}を補充{ほじゅう}する|見積書{みつもりしょ}を比較{ひかく}する|出張{しゅっちょう}を申請{しんせい}する|残業{ざんぎょう}を減{へ}らす|新人{しんじん}を教育{きょういく}する|顧客{こきゃく}を訪問{ほうもん}する|商品{しょうひん}を発注{はっちゅう}する|契約{けいやく}を締結{ていけつ}する|売上{うりあげ}を集計{しゅうけい}する|請求額{せいきゅうがく}を確認{かくにん}する|有休{ゆうきゅう}を取得{しゅとく}する|伝言{でんごん}を預{あず}かる|書類{しょるい}に押印{おういん}する|経費{けいひ}を削減{さくげん}する|社内{しゃない}に周知{しゅうち}する|折{お}り返{かえ}し電話{でんわ}する|席{せき}を外{はず}しております',
+s:'いつも大変{たいへん}お世話{せわ}になっております|ご確認{かくにん}のほどよろしくお願{ねが}いいたします|添付{てんぷ}の資料{しりょう}をご確認{かくにん}ください|明日{あした}の会議{かいぎ}は午後{ごご}から始{はじ}まります|ご不明{ふめい}な点{てん}があればお知{し}らせください|お忙{いそが}しいところ恐{おそ}れ入{い}ります|会議{かいぎ}の議事録{ぎじろく}を共有{きょうゆう}いたします|日程{にってい}の候補{こうほ}をいくつかお送{おく}りします|来週{らいしゅう}までにご返答{へんとう}をお願{ねが}いします|見積書{みつもりしょ}の修正版{しゅうせいばん}をお送{おく}りします|本日{ほんじつ}は在宅{ざいたく}で勤務{きんむ}しております|担当者{たんとうしゃ}から改{あらた}めてご連絡{れんらく}いたします|ご提案{ていあん}の内容{ないよう}を社内{しゃない}で検討{けんとう}します|打{う}ち合{あ}わせの時間{じかん}を変更{へんこう}したいです|納期{のうき}について相談{そうだん}させてください|先日{せんじつ}はお時間{じかん}をいただき感謝{かんしゃ}します|次回{じかい}の定例会{ていれいかい}は来月{らいげつ}に開催{かいさい}します|新入社員{しんにゅうしゃいん}の歓迎会{かんげいかい}を企画{きかく}しています|折{お}り返{かえ}しお電話{でんわ}を差{さ}し上{あ}げます|明日{あした}は午前中{ごぜんちゅう}に外出{がいしゅつ}しております|出張{しゅっちょう}の報告書{ほうこくしょ}を今週中{こんしゅうちゅう}に提出{ていしゅつ}する|今月{こんげつ}の売上{うりあげ}は目標{もくひょう}を上回{うわまわ}りました|領収書{りょうしゅうしょ}は月末{げつまつ}までに提出{ていしゅつ}してください|来客用{らいきゃくよう}の駐車場{ちゅうしゃじょう}を確保{かくほ}しておきます|電話{でんわ}の内容{ないよう}をメモに残{のこ}しておきます|契約{けいやく}の更新{こうしん}について社内{しゃない}で協議{きょうぎ}します|有給休暇{ゆうきゅうきゅうか}は三日前{みっかまえ}までに申請{しんせい}します|商品{しょうひん}の発送{はっそう}が予定{よてい}より遅{おく}れています|お客様{きゃくさま}のご要望{ようぼう}を担当者{たんとうしゃ}に伝{つた}えます|定時{ていじ}で退社{たいしゃ}できるように段取{だんど}りを組{く}む|請求書{せいきゅうしょ}の宛名{あてな}を確認{かくにん}してください|在庫{ざいこ}が不足{ふそく}したので追加{ついか}で発注{はっちゅう}した|年末年始{ねんまつねんし}の休業日{きゅうぎょうび}をご案内{あんない}します|新{あたら}しい取引先{とりひきさき}と契約{けいやく}を結{むす}びました|部長{ぶちょう}に企画{きかく}の承認{しょうにん}をもらいました|昼休{ひるやす}みの後{あと}に打{う}ち合{あ}わせを行{おこな}います|受付{うけつけ}で名前{なまえ}と用件{ようけん}をお伝{つた}えください'},
+i:{w:'遠隔操作{えんかくそうさ}|自動運転{じどううんてん}|障害対応{しょうがいたいおう}|要件定義{ようけんていぎ}|基本設計{きほんせっけい}|単体試験{たんたいしけん}|結合試験{けつごうしけん}|仮想環境{かそうかんきょう}|負荷分散{ふかぶんさん}|冗長構成{じょうちょうこうせい}|暗号化{あんごうか}|機械学習{きかいがくしゅう}|画像認識{がぞうにんしき}|脆弱性{ぜいじゃくせい}|開発環境{かいはつかんきょう}|通信遅延{つうしんちえん}|権限管理{けんげんかんり}|二段階認証{にだんかいにんしょう}|生体認証{せいたいにんしょう}|通信障害{つうしんしょうがい}|運用保守{うんようほしゅ}|性能評価{せいのうひょうか}|回帰試験{かいきしけん}|分散処理{ぶんさんしょり}|並列処理{へいれつしょり}|同期処理{どうきしょり}|排他制御{はいたせいぎょ}|死活監視{しかつかんし}|監視対象{かんしたいしょう}|接続端末{せつぞくたんまつ}|音声認識{おんせいにんしき}|自然言語{しぜんげんご}|深層学習{しんそうがくしゅう}|強化学習{きょうかがくしゅう}|情報漏洩{じょうほうろうえい}|記憶容量{きおくようりょう}|電子署名{でんししょめい}',
+p:'ログを解析{かいせき}する|サーバーを再起動{さいきどう}する|設定{せってい}を反映{はんえい}する|障害{しょうがい}を検知{けんち}する|例外{れいがい}を処理{しょり}する|仕様{しよう}を変更{へんこう}する|通信{つうしん}が途切{とぎ}れる|負荷{ふか}を分散{ぶんさん}する|権限{けんげん}を付与{ふよ}する|証明書{しょうめいしょ}を更新{こうしん}する|データを同期{どうき}する|画面{がめん}を設計{せっけい}する|不具合{ふぐあい}を修正{しゅうせい}する|手順{てじゅん}を自動化{じどうか}する|変数{へんすう}を初期化{しょきか}する|公開鍵{こうかいかぎ}を登録{とうろく}する|本番環境{ほんばんかんきょう}に適用{てきよう}する|パスワードを変更{へんこう}する|アカウントを作成{さくせい}する|不正{ふせい}な接続{せつぞく}を遮断{しゃだん}する|データを移行{いこう}する|ソフトを更新{こうしん}する|処理{しょり}を並列化{へいれつか}する|画像{がぞう}を圧縮{あっしゅく}する|通信量{つうしんりょう}を削減{さくげん}する|記憶領域{きおくりょういき}を解放{かいほう}する|試験{しけん}を自動化{じどうか}する|仕様書{しようしょ}を作成{さくせい}する|原因{げんいん}を特定{とくてい}する|設定{せってい}を初期化{しょきか}する|端末{たんまつ}を認証{にんしょう}する|応答時間{おうとうじかん}を計測{けいそく}する|文字化{もじば}けを直{なお}す|接続{せつぞく}を切{き}り替{か}える|索引{さくいん}を作成{さくせい}する|バックアップから復元{ふくげん}する|依存関係{いぞんかんけい}を整理{せいり}する',
+s:'サーバーの応答{おうとう}が急{きゅう}に遅{おそ}くなりました|設定{せってい}ファイルの記述{きじゅつ}に誤{あやま}りがあります|ロボットの現在位置{げんざいいち}を地図{ちず}に表示{ひょうじ}する|夜間{やかん}に自動{じどう}でバックアップを取得{しゅとく}する|障害{しょうがい}の原因{げんいん}を調{しら}べて報告{ほうこく}してください|通信{つうしん}が切断{せつだん}されたら自動{じどう}で停止{ていし}する|本番環境{ほんばんかんきょう}への反映{はんえい}は明日{あした}の夜{よる}に行{おこな}う|センサーの値{あたい}を一定間隔{いっていかんかく}で送信{そうしん}する|新{あたら}しい機能{きのう}の試験項目{しけんこうもく}を作成{さくせい}する|古{ふる}い端末{たんまつ}では画面{がめん}が正{ただ}しく表示{ひょうじ}されない|利用者{りようしゃ}ごとに閲覧権限{えつらんけんげん}を設定{せってい}する|処理{しょり}が終{お}わるまで電源{でんげん}を切{き}らないこと|複数{ふくすう}の機器{きき}から同時{どうじ}に接続{せつぞく}できます|エラーの内容{ないよう}を記録{きろく}して解析{かいせき}する|変更{へんこう}の前{まえ}に必{かなら}ず設定{せってい}を保存{ほぞん}すること|遠隔{えんかく}から機体{きたい}の状態{じょうたい}を監視{かんし}できます|暗号化{あんごうか}した通信{つうしん}で情報{じょうほう}を保護{ほご}する|パスワードは定期的{ていきてき}に見直{みなお}してください|通信量{つうしんりょう}が急{きゅう}に増{ふ}えた原因{げんいん}を調査{ちょうさ}する|不正{ふせい}な接続{せつぞく}を検知{けんち}して自動{じどう}で遮断{しゃだん}する|端末{たんまつ}の時刻{じこく}がずれていると認証{にんしょう}に失敗{しっぱい}する|データベースの索引{さくいん}を見直{みなお}して高速化{こうそくか}する|文字化{もじば}けの原因{げんいん}は文字{もじ}コードの違{ちが}いだった|更新作業{こうしんさぎょう}は利用者{りようしゃ}の少{すく}ない深夜{しんや}に行{おこな}う|古{ふる}い資料{しりょう}を削除{さくじょ}して空{あ}き容量{ようりょう}を増{ふ}やす|入力値{にゅうりょくち}を検証{けんしょう}して不正{ふせい}な操作{そうさ}を防{ふせ}ぐ|画像{がぞう}を学習{がくしゅう}させて不良品{ふりょうひん}を見分{みわ}ける|試験環境{しけんかんきょう}で動作{どうさ}を確認{かくにん}してから公開{こうかい}する|通信{つうしん}が途切{とぎ}れても記録{きろく}は端末{たんまつ}に残{のこ}る|電池{でんち}の残量{ざんりょう}が少{すく}なくなると充電{じゅうでん}に戻{もど}る|ロボットが障害物{しょうがいぶつ}を避{さ}けて目的地{もくてきち}へ向{む}かう|権限{けんげん}のない利用者{りようしゃ}には画面{がめん}を表示{ひょうじ}しない|停止{ていし}した処理{しょり}を途中{とちゅう}から再開{さいかい}できる|監視画面{かんしがめん}に警告{けいこく}が表示{ひょうじ}されています|複数{ふくすう}の機体{きたい}の状態{じょうたい}を一{ひと}つの画面{がめん}で見{み}る|一台{いちだい}が故障{こしょう}しても全体{ぜんたい}は動{うご}き続{つづ}ける|手作業{てさぎょう}を減{へ}らして間違{まちが}いを防{ふせ}ぐ'},
+h:{w:'意思決定{いしけってい}|保証期間{ほしょうきかん}|社会保障{しゃかいほしょう}|損害補償{そんがいほしょう}|対象年齢{たいしょうねんれい}|左右対称{さゆうたいしょう}|平行線{へいこうせん}|並行輸入{へいこうゆにゅう}|平衡感覚{へいこうかんかく}|試行錯誤{しこうさくご}|思考停止{しこうていし}|開放厳禁{かいほうげんきん}|人質解放{ひとじちかいほう}|臨戦態勢{りんせんたいせい}|規制緩和{きせいかんわ}|電子決済{でんしけっさい}|決裁権限{けっさいけんげん}|過渡期{かとき}|既成概念{きせいがいねん}|競争原理{きょうそうげんり}|競走馬{きょうそうば}|講習会{こうしゅうかい}|公衆電話{こうしゅうでんわ}|口座振替{こうざふりかえ}|自己紹介{じこしょうかい}|時期尚早{じきしょうそう}|所要時間{しょようじかん}|心機一転{しんきいってん}|新規事業{しんきじぎょう}|絶体絶命{ぜったいぜつめい}|対照実験{たいしょうじっけん}|対称図形{たいしょうずけい}|適性検査{てきせいけんさ}|適正価格{てきせいかかく}|不用品{ふようひん}|課程修了{かていしゅうりょう}|異口同音{いくどうおん}',
+p:'意志{いし}が固{かた}い|責任{せきにん}を追及{ついきゅう}する|利益{りえき}を追求{ついきゅう}する|真理{しんり}を追究{ついきゅう}する|異動{いどう}の辞令{じれい}|席{せき}を移動{いどう}する|異議{いぎ}を唱{とな}える|意義{いぎ}のある仕事{しごと}|関心{かんしん}を示{しめ}す|態度{たいど}に感心{かんしん}する|熱{ねつ}を測{はか}る|時間{じかん}を計{はか}る|体重{たいじゅう}を量{はか}る|解決{かいけつ}を図{はか}る|税金{ぜいきん}を納{おさ}める|成功{せいこう}を収{おさ}める|国{くに}を治{おさ}める|細心{さいしん}の注意{ちゅうい}を払{はら}う|最新{さいしん}の技術{ぎじゅつ}|傷{きず}が痛{いた}む|果物{くだもの}が傷{いた}む|鏡{かがみ}に映{うつ}る|写真{しゃしん}に写{うつ}る|政権{せいけん}が代{か}わる|色{いろ}が変{か}わる|会社{かいしゃ}に勤{つと}める|議長{ぎちょう}を務{つと}める|解決{かいけつ}に努{つと}める|夜{よ}が明{あ}ける|席{せき}を空{あ}ける|窓{まど}を開{あ}ける|危険{きけん}を冒{おか}す|罪{つみ}を犯{おか}す|責任{せきにん}を負{お}う|後{あと}を追{お}う|関係{かんけい}を絶{た}つ|退路{たいろ}を断{た}つ|布{ぬの}を裁{た}つ',
+s:'会社{かいしゃ}の意思{いし}を代表{だいひょう}して回答{かいとう}します|彼{かれ}は強{つよ}い意志{いし}で禁煙{きんえん}を続{つづ}けている|品質{ひんしつ}を保証{ほしょう}する書類{しょるい}を添付{てんぷ}します|事故{じこ}の責任{せきにん}を厳{きび}しく追及{ついきゅう}された|理想{りそう}を追求{ついきゅう}する姿勢{しせい}が大切{たいせつ}です|来月{らいげつ}の人事異動{じんじいどう}で部署{ぶしょ}が変{か}わる|会議室{かいぎしつ}の机{つくえ}を窓側{まどがわ}へ移動{いどう}した|子供{こども}を対象{たいしょう}とした教室{きょうしつ}を開{ひら}く|二人{ふたり}の性格{せいかく}は対照的{たいしょうてき}で面白{おもしろ}い|部長{ぶちょう}の決裁{けっさい}を受{う}けて発注{はっちゅう}する|カードで代金{だいきん}の決済{けっさい}を済{す}ませる|初{はじ}めて会{あ}う人{ひと}に名刺{めいし}を渡{わた}した|会議{かいぎ}を始{はじ}める前{まえ}に資料{しりょう}を配{くば}る|新{あたら}しい制度{せいど}に対{たい}する関心{かんしん}が高{たか}い|長{なが}い会議{かいぎ}から解放{かいほう}されて帰宅{きたく}した|週末{しゅうまつ}は校庭{こうてい}を一般{いっぱん}に開放{かいほう}します|計画{けいかく}の実現{じつげん}を図{はか}るため協力{きょうりょく}する|細心{さいしん}の注意{ちゅうい}を払{はら}って部品{ぶひん}を運{はこ}ぶ|優勝{ゆうしょう}を目指{めざ}して練習{れんしゅう}に努{つと}めている|議長{ぎちょう}を務{つと}めたあとで会社{かいしゃ}に戻{もど}る|写真{しゃしん}に写{うつ}った花{はな}が鏡{かがみ}に映{うつ}っている|怪我{けが}で傷{きず}が痛{いた}むので病院{びょういん}へ行{い}く|早{はや}く食{た}べないと果物{くだもの}が傷{いた}んでしまう|会議{かいぎ}の所要時間{しょようじかん}は一時間{いちじかん}の予定{よてい}です|製品{せいひん}を適正{てきせい}な価格{かかく}で販売{はんばい}しています|責任{せきにん}を負{お}う覚悟{かくご}で仕事{しごと}を引{ひ}き受{う}けた|社長{しゃちょう}に代{か}わって部長{ぶちょう}が挨拶{あいさつ}を述{の}べる|時期尚早{じきしょうそう}だという意見{いけん}が多数{たすう}を占{し}めた|人{ひと}の意見{いけん}に耳{みみ}を傾{かたむ}ける姿勢{しせい}を示{しめ}す|災害{さいがい}に備{そな}えて非常食{ひじょうしょく}を蓄{たくわ}えておく|静{しず}かな部屋{へや}で音楽{おんがく}を聴{き}いて過{す}ごす|機械{きかい}の操作{そうさ}を誤{あやま}って作業{さぎょう}が止{と}まった|自分{じぶん}の誤{あやま}りを認{みと}めて素直{すなお}に謝{あやま}る|予想{よそう}に反{はん}して売上{うりあげ}が大幅{おおはば}に伸{の}びた|出発{しゅっぱつ}の予定{よてい}を一日{いちにち}だけ延{の}ばします|危険{きけん}を冒{おか}してまで進{すす}む必要{ひつよう}はない|窓{まど}を開{あ}けて部屋{へや}の空気{くうき}を入{い}れ替{か}える|席{せき}が空{あ}いたので隣{となり}に荷物{にもつ}を置{お}いた'},
+k:{w:'拝受{はいじゅ}|査収{さしゅう}|平素{へいそ}|高配{こうはい}|貴社{きしゃ}|弊社{へいしゃ}|御中{おんちゅう}|各位{かくい}|拝啓{はいけい}|敬具{けいぐ}|恐縮{きょうしゅく}|幸甚{こうじん}|了承{りょうしょう}|承知{しょうち}|拝見{はいけん}|添付資料{てんぷしりょう}|至急{しきゅう}|返信不要{へんしんふよう}|ご多忙{たぼう}|御社{おんしゃ}|小職{しょうしょく}|所存{しょぞん}|失念{しつねん}|頂戴{ちょうだい}|拝聴{はいちょう}|拝読{はいどく}|謹啓{きんけい}|敬白{けいはく}|追伸{ついしん}|再送{さいそう}|件名{けんめい}|宛先{あてさき}|末筆{まっぴつ}|早速{さっそく}|若輩者{じゃくはいもの}|ご愛顧{あいこ}|ご厚情{こうじょう}|ご尽力{じんりょく}|新緑{しんりょく}の候{こう}',
+p:'ご査収{さしゅう}ください|ご高覧{こうらん}賜{たまわ}る|ご教示{きょうじ}ください|ご足労{そくろう}をおかけする|お手数{てすう}をおかけします|お力添{ちからぞ}えを願{ねが}う|恐{おそ}れ入{い}りますが|差{さ}し支{つか}えなければ|お含{ふく}みおきください|ご容赦{ようしゃ}ください|ご無沙汰{ぶさた}しております|お待{ま}ち申{もう}し上{あ}げます|承{うけたまわ}りました|ご自愛{じあい}ください|お目{め}にかかる|ご一報{いっぽう}ください|深{ふか}くお詫{わ}びする|厚{あつ}く御礼{おんれい}申{もう}し上{あ}げる|誠{まこと}に恐縮{きょうしゅく}です|お世話{せわ}になります|ご連絡{れんらく}ありがとうございます|お言葉{ことば}に甘{あま}えて|ご了承{りょうしょう}ください|お手{て}すきの際{さい}に|ご確認{かくにん}をお願{ねが}いします|お時間{じかん}を頂戴{ちょうだい}する|失念{しつねん}しておりました|ご指摘{してき}の通{とお}りです|お詫{わ}び申{もう}し上{あ}げます|ご尽力{じんりょく}に感謝{かんしゃ}する|お役{やく}に立{た}てず残念{ざんねん}です|ご笑納{しょうのう}ください|早速{さっそく}のご返信{へんしん}|お気遣{きづか}いなく|ご指導{しどう}を賜{たまわ}る|ご愛顧{あいこ}に感謝{かんしゃ}する|末筆{まっぴつ}ながら失礼{しつれい}します|ご安心{あんしん}ください|お招{まね}きいただき光栄{こうえい}です',
+s:'平素{へいそ}より格別{かくべつ}のご高配{こうはい}を賜{たまわ}ります|ご多忙{たぼう}のところ恐縮{きょうしゅく}でございます|先{さき}ほどメールを拝受{はいじゅ}いたしました|資料{しりょう}をお送{おく}りしますのでご査収{さしゅう}ください|ご都合{つごう}のよい日時{にちじ}をお知{し}らせください|返信{へんしん}が遅{おそ}くなり申{もう}し訳{わけ}ございません|ご検討{けんとう}のほど何卒{なにとぞ}よろしくお願{ねが}いします|ご不便{ふべん}をおかけし深{ふか}くお詫{わ}びします|貴重{きちょう}なご意見{いけん}をいただき感謝{かんしゃ}します|本件{ほんけん}についてご教示{きょうじ}いただけますか|お取{と}り込{こ}み中{ちゅう}のところ失礼{しつれい}いたします|今後{こんご}ともよろしくお願{ねが}い申{もう}し上{あ}げます|季節{きせつ}の変{か}わり目{め}ですのでご自愛{じあい}ください|行{い}き違{ちが}いの際{さい}は何卒{なにとぞ}ご容赦{ようしゃ}ください|担当者{たんとうしゃ}が不在{ふざい}のため代理{だいり}で返信{へんしん}します|取{と}り急{いそ}ぎお礼{れい}を申{もう}し上{あ}げます|お気軽{きがる}にお問{と}い合{あ}わせください|会場{かいじょう}の地図{ちず}を添付{てんぷ}いたしました|ご出席{しゅっせき}の可否{かひ}をお知{し}らせください|早速{さっそく}のご返信{へんしん}をいただき感謝{かんしゃ}します|添付{てんぷ}ファイルをご確認{かくにん}くださいませ|ご依頼{いらい}の件{けん}について回答{かいとう}いたします|今後{こんご}の進{すす}め方{かた}についてご相談{そうだん}があります|お手{て}すきの際{さい}にご返信{へんしん}をお願{ねが}いします|先{さき}ほどのメールに誤{あやま}りがありました|訂正{ていせい}した資料{しりょう}を改{あらた}めてお送{おく}りします|お忙{いそが}しい中{なか}ご対応{たいおう}いただき感謝{かんしゃ}します|ご期待{きたい}に沿{そ}えず誠{まこと}に申{もう}し訳{わけ}ございません|日程{にってい}の変更{へんこう}をお願{ねが}いしたくご連絡{れんらく}しました|打{う}ち合{あ}わせの場所{ばしょ}は本社{ほんしゃ}の会議室{かいぎしつ}です|ご不便{ふべん}をおかけしますがご了承{りょうしょう}ください|引{ひ}き続{つづ}きご支援{しえん}のほどお願{ねが}いいたします|署名欄{しょめいらん}に連絡先{れんらくさき}を記載{きさい}しております|貴社{きしゃ}の益々{ますます}のご発展{はってん}をお祈{いの}りします|本{ほん}メールへの返信{へんしん}は不要{ふよう}でございます|確認{かくにん}が取{と}れ次第{しだい}こちらから連絡{れんらく}します|ご紹介{しょうかい}いただいた方{かた}と面談{めんだん}しました|末筆{まっぴつ}ながら皆様{みなさま}のご健勝{けんしょう}を祈{いの}ります|前向{まえむ}きにご検討{けんとう}いただけますと幸{さいわ}いです'},
+c:{w:'課題管理表{かだいかんりひょう}|進捗率{しんちょくりつ}|工程表{こうていひょう}|費用対効果{ひようたいこうか}|優先順位{ゆうせんじゅんい}|再発防止策{さいはつぼうしさく}|合意形成{ごういけいせい}|意見集約{いけんしゅうやく}|決定事項{けっていじこう}|懸案事項{けんあんじこう}|作業工数{さぎょうこうすう}|品質管理{ひんしつかんり}|予算管理{よさんかんり}|役割分担{やくわりぶんたん}|中間報告{ちゅうかんほうこく}|体制図{たいせいず}|成果物{せいかぶつ}|関係部署{かんけいぶしょ}|実績値{じっせきち}|検収{けんしゅう}|議事進行{ぎじしんこう}|会議室{かいぎしつ}|出席者名簿{しゅっせきしゃめいぼ}|定例会議{ていれいかいぎ}|作業手順書{さぎょうてじゅんしょ}|変更管理{へんこうかんり}|構成管理{こうせいかんり}|調達計画{ちょうたつけいかく}|要員計画{よういんけいかく}|損益分岐点{そんえきぶんきてん}|投資対効果{とうしたいこうか}|業務改善{ぎょうむかいぜん}|目標達成率{もくひょうたっせいりつ}|四半期報告{しはんきほうこく}|最終報告書{さいしゅうほうこくしょ}|現状分析{げんじょうぶんせき}|問題提起{もんだいていき}|多数決{たすうけつ}|承認手続{しょうにんてつづ}き|納品検査{のうひんけんさ}',
+p:'工数{こうすう}を見積{みつ}もる|論点{ろんてん}を整理{せいり}する|会議{かいぎ}を招集{しょうしゅう}する|議題{ぎだい}を共有{きょうゆう}する|結論{けつろん}を先送{さきおく}りする|遅{おく}れを取{と}り戻{もど}す|要員{よういん}を確保{かくほ}する|範囲{はんい}を見直{みなお}す|合意{ごうい}を得{え}る|期限{きげん}を厳守{げんしゅ}する|報告書{ほうこくしょ}を提出{ていしゅつ}する|根拠{こんきょ}を示{しめ}す|影響{えいきょう}を洗{あら}い出{だ}す|計画{けいかく}を承認{しょうにん}する|対策{たいさく}を講{こう}じる|担当{たんとう}を割{わ}り振{ふ}る|成果{せいか}を評価{ひょうか}する|課題{かだい}を解消{かいしょう}する|優先度{ゆうせんど}を付{つ}ける|司会{しかい}を務{つと}める|発言{はつげん}を促{うなが}す|意見{いけん}をまとめる|多数決{たすうけつ}を採{と}る|会議{かいぎ}を延期{えんき}する|資料{しりょう}を配布{はいふ}する|要点{ようてん}を絞{しぼ}る|前提{ぜんてい}を確認{かくにん}する|目標{もくひょう}を設定{せってい}する|費用{ひよう}を試算{しさん}する|進{すす}め方{かた}を決{き}める|役割{やくわり}を明確{めいかく}にする|手戻{てもど}りを防{ふせ}ぐ|問題{もんだい}を切{き}り分{わ}ける|作業{さぎょう}を分担{ぶんたん}する|見通{みとお}しを立{た}てる|余裕{よゆう}を持{も}たせる|変更{へんこう}を反映{はんえい}する|教訓{きょうくん}を残{のこ}す|品質{ひんしつ}を担保{たんぽ}する|決裁{けっさい}を仰{あお}ぐ',
+s:'遅延{ちえん}の原因{げんいん}と対策{たいさく}を報告{ほうこく}します|次回{じかい}までに各自{かくじ}で課題{かだい}を整理{せいり}する|予算{よさん}の超過{ちょうか}が見込{みこ}まれています|計画{けいかく}どおりに進{すす}んでいる状況{じょうきょう}です|本日{ほんじつ}の決定事項{けっていじこう}を確認{かくにん}します|関係部署{かんけいぶしょ}との調整{ちょうせい}が必要{ひつよう}です|仕様{しよう}の変更{へんこう}に伴{ともな}い工数{こうすう}が増{ふ}える|リスクを早期{そうき}に把握{はあく}して対処{たいしょ}する|作業{さぎょう}の優先順位{ゆうせんじゅんい}を見直{みなお}しましょう|検収{けんしゅう}の条件{じょうけん}を事前{じぜん}に合意{ごうい}する|会議{かいぎ}の目的{もくてき}を最初{さいしょ}に共有{きょうゆう}する|品質{ひんしつ}の基準{きじゅん}を満{み}たしていません|担当者{たんとうしゃ}の負荷{ふか}が偏{かたよ}っています|再発防止策{さいはつぼうしさく}を来週{らいしゅう}までに提出{ていしゅつ}する|進捗{しんちょく}の遅{おく}れは三日{みっか}以内{いない}に解消{かいしょう}する|結論{けつろん}から先{さき}に説明{せつめい}してください|議事録{ぎじろく}の内容{ないよう}に修正{しゅうせい}はありません|全体{ぜんたい}の工程{こうてい}を一週間{いっしゅうかん}前倒{まえだお}しする|費用{ひよう}と効果{こうか}を比較{ひかく}して判断{はんだん}する|会議{かいぎ}は予定{よてい}の時間内{じかんない}に終{お}わらせましょう|出席{しゅっせき}できない方{かた}は資料{しりょう}をご覧{らん}ください|反対{はんたい}の意見{いけん}があれば発言{はつげん}してください|次{つぎ}の議題{ぎだい}に移{うつ}ってもよろしいでしょうか|作業{さぎょう}の遅{おく}れを取{と}り戻{もど}す計画{けいかく}を立{た}てました|要員{よういん}が足{た}りないので応援{おうえん}を依頼{いらい}します|変更{へんこう}の影響範囲{えいきょうはんい}を一覧{いちらん}にまとめました|目標{もくひょう}の達成率{たっせいりつ}は九割{きゅうわり}を超{こ}える見込{みこ}みです|残{のこ}りの作業{さぎょう}は来月{らいげつ}の上旬{じょうじゅん}に完了{かんりょう}します|費用{ひよう}の内訳{うちわけ}を表{ひょう}にして添付{てんぷ}しました|問題{もんだい}が起{お}きたらすぐに共有{きょうゆう}してください|判断{はんだん}に必要{ひつよう}な情報{じょうほう}がまだ揃{そろ}っていません|役割分担{やくわりぶんたん}を決{き}めてから作業{さぎょう}を始{はじ}める|先月{せんげつ}と比{くら}べて不具合{ふぐあい}の件数{けんすう}が減{へ}った|納期{のうき}を優先{ゆうせん}して機能{きのう}を一部{いちぶ}見送{みおく}ります|関係者{かんけいしゃ}の合意{ごうい}を得{え}てから先{さき}に進{すす}めます|試験{しけん}の結果{けっか}を踏{ふ}まえて方針{ほうしん}を変更{へんこう}した|今期{こんき}の振{ふ}り返{かえ}りと来期{らいき}の計画{けいかく}を話{はな}し合{あ}う|会議{かいぎ}の結論{けつろん}と宿題{しゅくだい}を最後{さいご}に確認{かくにん}する|工程{こうてい}の見直{みなお}しで一週間{いっしゅうかん}短縮{たんしゅく}できました'},
+y:{w:'臨機応変{りんきおうへん}|一石二鳥{いっせきにちょう}|四面楚歌{しめんそか}|温故知新{おんこちしん}|切磋琢磨{せっさたくま}|朝令暮改{ちょうれいぼかい}|本末転倒{ほんまつてんとう}|用意周到{よういしゅうとう}|優柔不断{ゆうじゅうふだん}|五里霧中{ごりむちゅう}|付和雷同{ふわらいどう}|粉骨砕身{ふんこつさいしん}|煩雑{はんざつ}|齟齬{そご}|忖度{そんたく}|脆弱{ぜいじゃく}|遵守{じゅんしゅ}|頒布{はんぷ}|凡例{はんれい}|杜撰{ずさん}|踏襲{とうしゅう}|相殺{そうさい}|乖離{かいり}|逼迫{ひっぱく}|捏造{ねつぞう}|一期一会{いちごいちえ}|以心伝心{いしんでんしん}|起承転結{きしょうてんけつ}|危機一髪{ききいっぱつ}|疑心暗鬼{ぎしんあんき}|言語道断{ごんごどうだん}|公明正大{こうめいせいだい}|自画自賛{じがじさん}|弱肉強食{じゃくにくきょうしょく}|十人十色{じゅうにんといろ}|順風満帆{じゅんぷうまんぱん}|針小棒大{しんしょうぼうだい}|千差万別{せんさばんべつ}|前代未聞{ぜんだいみもん}|大器晩成{たいきばんせい}|単刀直入{たんとうちょくにゅう}|適材適所{てきざいてきしょ}|電光石火{でんこうせっか}|東奔西走{とうほんせいそう}|二人三脚{ににんさんきゃく}|日進月歩{にっしんげっぽ}|半信半疑{はんしんはんぎ}|不言実行{ふげんじっこう}|無病息災{むびょうそくさい}|竜頭蛇尾{りゅうとうだび}|呉越同舟{ごえつどうしゅう}|曖昧{あいまい}|億劫{おっくう}|辟易{へきえき}|矜持{きょうじ}|斡旋{あっせん}|払拭{ふっしょく}|補填{ほてん}|示唆{しさ}|更迭{こうてつ}|流布{るふ}|稀有{けう}',
+p:'石{いし}の上{うえ}にも三年{さんねん}|猫{ねこ}に小判{こばん}|急{いそ}がば回{まわ}れ|七転{ななころ}び八起{やお}き|論{ろん}より証拠{しょうこ}|能{のう}ある鷹{たか}は爪{つめ}を隠{かく}す|花{はな}より団子{だんご}|百聞{ひゃくぶん}は一見{いっけん}に如{し}かず|棚{たな}からぼた餅{もち}|泣{な}き面{つら}に蜂{はち}|馬{うま}の耳{みみ}に念仏{ねんぶつ}|暖簾{のれん}に腕押{うでお}し|善{ぜん}は急{いそ}げ|三度目{さんどめ}の正直{しょうじき}|渡{わた}りに船{ふね}|白羽{しらは}の矢{や}が立{た}つ|襟{えり}を正{ただ}す|釘{くぎ}を刺{さ}す|匙{さじ}を投{な}げる|三人{さんにん}寄{よ}れば文殊{もんじゅ}の知恵{ちえ}|出{で}る杭{くい}は打{う}たれる|猿{さる}も木{き}から落{お}ちる|河童{かっぱ}の川流{かわなが}れ|弘法{こうぼう}も筆{ふで}の誤{あやま}り|火{ひ}に油{あぶら}を注{そそ}ぐ|雨降{あめふ}って地固{じかた}まる|早起{はやお}きは三文{さんもん}の徳{とく}|笑{わら}う門{かど}には福来{ふくきた}る|好{す}きこそ物{もの}の上手{じょうず}なれ|二階{にかい}から目薬{めぐすり}|灯台{とうだい}下{もと}暗{くら}し|鬼{おに}に金棒{かなぼう}|備{そな}えあれば憂{うれ}いなし|朱{しゅ}に交{まじ}われば赤{あか}くなる|喉元{のどもと}過{す}ぎれば熱{あつ}さを忘{わす}れる|腹{はら}が減{へ}っては戦{いくさ}はできぬ|目{め}から鱗{うろこ}が落{お}ちる|肩{かた}の荷{に}が下{お}りる|頭角{とうかく}を現{あらわ}す|横槍{よこやり}を入{い}れる|水{みず}を得{え}た魚{うお}',
+s:'井{い}の中{なか}の蛙{かわず}大海{たいかい}を知{し}らず|千里{せんり}の道{みち}も一歩{いっぽ}から始{はじ}まる|聞{き}くは一時{いっとき}の恥{はじ}聞{き}かぬは一生{いっしょう}の恥{はじ}|転{ころ}ばぬ先{さき}の杖{つえ}として備{そな}える|虎穴{こけつ}に入{い}らずんば虎子{こじ}を得{え}ず|立{た}つ鳥{とり}跡{あと}を濁{にご}さずに退職{たいしょく}する|二兎{にと}を追{お}う者{もの}は一兎{いっと}をも得{え}ず|塵{ちり}も積{つ}もれば山{やま}となると信{しん}じる|臨機応変{りんきおうへん}な対応{たいおう}が求{もと}められる|認識{にんしき}の齟齬{そご}を早{はや}めに解消{かいしょう}する|煩雑{はんざつ}な手続{てつづ}きを簡略化{かんりゃくか}する|前例{ぜんれい}を踏襲{とうしゅう}するだけでは進{すす}まない|計画{けいかく}と実績{じっせき}が大{おお}きく乖離{かいり}している|法令{ほうれい}を遵守{じゅんしゅ}して業務{ぎょうむ}を行{おこな}う|互{たが}いに切磋琢磨{せっさたくま}して成長{せいちょう}する|人手{ひとで}が足{た}りず日程{にってい}が逼迫{ひっぱく}する|朝令暮改{ちょうれいぼかい}の指示{しじ}に現場{げんば}が困{こま}る|管理{かんり}が杜撰{ずさん}だと指摘{してき}される|郷{ごう}に入{い}っては郷{ごう}に従{したが}うのが礼儀{れいぎ}だ|火{ひ}のない所{ところ}に煙{けむり}は立{た}たぬと疑{うたが}われる|人{ひと}の噂{うわさ}も七十五日{しちじゅうごにち}だと気{き}にしない|失敗{しっぱい}は成功{せいこう}のもとだと前{まえ}を向{む}く|適材適所{てきざいてきしょ}の人員配置{じんいんはいち}を心{こころ}がける|疑心暗鬼{ぎしんあんき}に陥{おちい}って判断{はんだん}を誤{あやま}った|順風満帆{じゅんぷうまんぱん}に見{み}えた計画{けいかく}が頓挫{とんざ}した|単刀直入{たんとうちょくにゅう}に問題点{もんだいてん}を指摘{してき}される|半信半疑{はんしんはんぎ}のまま提案{ていあん}を受{う}け入{い}れた|不安{ふあん}を払拭{ふっしょく}する説明{せつめい}が求{もと}められる|担当者{たんとうしゃ}の更迭{こうてつ}が正式{せいしき}に発表{はっぴょう}された|損失{そんしつ}を補填{ほてん}するための予算{よさん}を組{く}む|知人{ちじん}に仕事{しごと}を斡旋{あっせん}してもらった|曖昧{あいまい}な表現{ひょうげん}は誤解{ごかい}を招{まね}きやすい|専門家{せんもんか}としての矜持{きょうじ}を持{も}って働{はたら}く|長{なが}い会議{かいぎ}に辟易{へきえき}した様子{ようす}を見{み}せる|有言実行{ゆうげんじっこう}の姿勢{しせい}が信頼{しんらい}につながる|十人十色{じゅうにんといろ}の考{かんが}え方{かた}を尊重{そんちょう}している|千差万別{せんさばんべつ}の要望{ようぼう}に一{ひと}つずつ応{こた}える|日進月歩{にっしんげっぽ}の技術{ぎじゅつ}に追{お}いつきたい'},
+e:{w:'ENTER|ping|cmd|USA|README|localhost|ipconfig|Wi-Fi|HTTPS|Python|GitHub|Docker|Bluetooth|Ctrl+C|USB接続{せつぞく}|PDF化{か}|3D地図{ちず}|AI活用{かつよう}|CSV形式{けいしき}|VPN接続{せつぞく}|QRコード|GPS情報{じょうほう}|Web会議{かいぎ}|OS更新{こうしん}|SQL文{ぶん}|5G通信{つうしん}|4K画質{がしつ}|F5キー|LAN配線{はいせん}|API連携{れんけい}|CPU温度{おんど}|SSD換装{かんそう}|ID番号{ばんごう}|A4用紙{ようし}|JPEG画像{がぞう}|DX推進{すいしん}|24時間{じかん}|CC欄{らん}',
+p:'ENTERを押{お}す|pingを送信{そうしん}する|cmdを起動{きどう}する|USAへ出張{しゅっちょう}する|PDFを添付{てんぷ}する|CSVに出力{しゅつりょく}する|URLを共有{きょうゆう}する|Excelで集計{しゅうけい}する|VPNに接続{せつぞく}する|Wi-Fiを切{き}る|IDを入力{にゅうりょく}する|F5で更新{こうしん}する|Ctrl+Sで保存{ほぞん}する|USBを取{と}り外{はず}す|A4で印刷{いんさつ}する|3日{か}以内{いない}に返信{へんしん}|APIを呼{よ}び出{だ}す|Pythonで書{か}く|GitHubに公開{こうかい}する|SSHで接続{せつぞく}する|DNSを確認{かくにん}する|JSONを解析{かいせき}する|LANを配線{はいせん}する|PCを再起動{さいきどう}する|OSを更新{こうしん}する|Teamsで通話{つうわ}する|Zoomに参加{さんか}する|QRコードを読{よ}む|SQLを実行{じっこう}する|HTMLを編集{へんしゅう}する|IPを固定{こてい}する|CPUを冷{ひ}やす|CCに追加{ついか}する|10時{じ}に集合{しゅうごう}する|50%を超{こ}える|Dockerで動{うご}かす|READMEを読{よ}む',
+s:'ENTERキーを押{お}すと処理{しょり}が始{はじ}まります|pingで相手{あいて}の応答{おうとう}を確認{かくにん}する|cmdを開{ひら}いてipconfigを実行{じっこう}する|USAの支社{ししゃ}と会議{かいぎ}を行{おこな}います|会議{かいぎ}は10時{じ}からTeamsで始{はじ}めます|資料{しりょう}はPDFに変換{へんかん}して送付{そうふ}します|VPNに接続{せつぞく}してから作業{さぎょう}してください|PCの電源{でんげん}を切{き}ってUSBを外{はず}す|IPアドレスは192.168.0.1です|パスワードは8文字{もじ}以上{いじょう}で設定{せってい}する|CSVを読{よ}み込{こ}んでグラフを作成{さくせい}する|Excelの関数{かんすう}はSUMを使{つか}います|URLをメールの本文{ほんぶん}に貼{は}り付{つ}ける|GitHubに最新版{さいしんばん}を登録{とうろく}しました|APIの応答{おうとう}が3秒{びょう}を超{こ}えています|PythonでJSONを解析{かいせき}する処理{しょり}を書{か}く|Ctrl+Zで直前{ちょくぜん}の操作{そうさ}を取{と}り消{け}す|Wi-Fiが不安定{ふあんてい}なのでLANに変{か}える|QRコードを読{よ}み取{と}ってIDを登録{とうろく}する|OSの更新{こうしん}に30分{ぷん}ほどかかります|CPUの使用率{しようりつ}が90%を超{こ}えました|SSDの空{あ}き容量{ようりょう}が10GBしかない|Webサイトの表示{ひょうじ}を1秒{びょう}短縮{たんしゅく}した|Dockerの設定{せってい}をREADMEに書{か}く|ログはUTF-8で保存{ほぞん}してください|Zoomの招待{しょうたい}をCCで共有{きょうゆう}しました|AIを活用{かつよう}して作業{さぎょう}時間{じかん}を50%減{へ}らす|サーバーにSSHで接続{せつぞく}して確認{かくにん}する|A4で2部{ぶ}ずつ印刷{いんさつ}してください|GPSの位置情報{いちじょうほう}を5秒{びょう}ごとに送信{そうしん}する|DNSの設定{せってい}を間違{まちが}えると接続{せつぞく}できない|ROS2の環境{かんきょう}をLinuxに構築{こうちく}する|HTTPSで通信{つうしん}を暗号化{あんごうか}しています|3Dの地図{ちず}をブラウザに表示{ひょうじ}する|2台{だい}のロボットをMQTTで連携{れんけい}する|F5を押{お}して画面{がめん}を更新{こうしん}してください|SQLで先月{せんげつ}の売上{うりあげ}を集計{しゅうけい}しました|READMEの手順{てじゅん}に沿{そ}って導入{どうにゅう}する'}};
+const RB=/([一-龠々]+)\{([^}]+)\}/g,Q=[];
+for(const g in DATA)for(const l in DATA[g])for(const r of DATA[g][l].split('|')){
+  const kana=r.replace(RB,'$2'),text=r.replace(RB,'$1');
+  Q.push({g,l,text,kana,html:r.replace(RB,'<ruby>$1<rt>$2</rt></ruby>'),runs:(r.match(RB)||[]).length+(text.match(/[!-~]+/g)||[]).length, // 英数字との切り替えにも時間を足す
+   
+    keys:[...kana].reduce((n,c)=>n+(/[a-z0-9.\-あいうえおアイウエオーっッゃゅょャュョ]/.test(c)?1:2),0)});
+}
+const OPT={
+ g:['お題',{b:'ビジネス',i:'IT・技術',h:'変換の難所',k:'メール・敬語',c:'会議・管理',y:'四字熟語・難読',e:'半角英数まじり'}],
+ l:['長さ',{m:'徐々に長く',w:'単語',p:'短い句',s:'短文'}],
+ t:['プレイ時間',{30:'30秒',60:'60秒',90:'90秒'}],
+ v:['流れる速さ',{a:'ゆっくり',b:'ふつう',c:'速い'}],
+ r:['よみがな',{y:'表示する',n:'隠す'}],
+ d:['誤変換したとき',{k:'きっちり',s:'さくさく'},{k:'直すまで次へ進めません',s:'減点して、すぐ次のお題へ進みます'}]};
+const SP={a:1.9,b:1.3,c:.9},KEY='ippatsu-henkan-v1';
+const $=i=>document.getElementById(i),esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let S={set:{g:'b',l:'m',t:'90',v:'b',d:'k',r:'y'},snd:true,rec:{}};
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o)S={...S,...o,set:{...S.set,...o.set}}}catch{}
+if(S.set.g==='m')S.set.g='b'; // 混合は廃止
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const len=()=>+S.set.t,recKey=()=>['g','l','v','d','r'].map(k=>S.set[k]).join('')+(S.set.t==='90'?'':S.set.t); // 記録は設定ごと
+
+// ---- 音 ----
+let ac,out;const VOL=.06; // 音量（1でほぼ最大。オフィスで目立たないよう小さめ）
+let voices=[];
+const tone=(f,t,d,type='sine',v=.2,to=f,hold=0)=>{if(!S.snd)return;try{
+  if(!ac){ac=new AudioContext();const w=ac.createWaveShaper();w.curve=Float32Array.from({length:1025},(_,i)=>Math.tanh((i/512-1)*4)/Math.tanh(4));out=ac.createGain();const m=ac.createGain();m.gain.value=VOL;out.connect(w).connect(m).connect(ac.destination)}
+  if(ac.state==='suspended')ac.resume();
+  const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+t;o.type=type;
+  o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(to,n+d);
+  g.gain.setValueAtTime(v,n);if(hold)g.gain.setValueAtTime(v,n+d*hold);g.gain.exponentialRampToValueAtTime(.001,n+d);
+  o.connect(g).connect(out);o.start(n);o.stop(n+d);voices.push(o)}catch{}};
+const cut=()=>{for(const o of voices)try{o.stop()}catch{}voices=[]}; // 続けて鳴らすときは前の音を切る
+const sPin=()=>{cut();for(const [f,t,d] of[[1319,0,.3],[1047,.26,.85]]){tone(f,t,d,'triangle',.03,f,.25);tone(f*2,t,d*.6,'sine',.003)}}, // ピンポーン
+ sBuu=()=>{cut();for(const [t,d] of[[0,.13],[.19,.42]]){tone(147,t,d,'square',.017,147,.85);tone(152,t,d,'sawtooth',.017,152,.85)}}, // ブブー
+ sShred=()=>{cut();for(let i=0;i<5;i++)tone(90,i*.05,.05,'sawtooth',.18)};
+
+// 終了の笛「ピピー」（少しずれた2音を重ねて、笛らしく震わせる）
+const sEnd=()=>{cut();for(const [t,d] of[[0,.14],[.22,.8]])for(const f of[2150,2205])tone(f,t,d,'triangle',.38,f,.8)};
+
+// ---- 状態 ----
+let G=null,composing=false,raf=0,last=0,scene='home',ready=0,popT=0;
+const inp=$('inp'),run=$('run'),stage=$('stage');
+const show=s=>{scene=s;for(const i of['home','play','over'])$(i).hidden=i!==s;$('hud').hidden=s!=='play';stage.classList.toggle('norb',S.set.r==='n')};
+const pop=t=>{$('pop').textContent=t;clearTimeout(popT);popT=setTimeout(()=>$('pop').textContent='',1100)};
+const mas=c=>{const m=$('mas');m.classList.remove('hit','bad');m.getBoundingClientRect();m.classList.add(c);clearTimeout(mas.t);mas.t=setTimeout(()=>m.classList.remove(c),600)};
+const shuffle=a=>{for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const size=q=>Math.max(17,Math.min(scene==='home'?34:64,(stage.clientWidth-130)/q.text.length))+'px';
+const slip=q=>{const e=document.createElement('div');e.className='slip '+q.g;e.innerHTML='<span>'+q.html+'</span>';
+  e.style.fontSize=size(q);run.append(e);return e};
+const place=(e,p)=>{const W=stage.clientWidth,w=e.offsetWidth,a=Math.max(78,W-w-16);e.style.transform=`translateX(${a+(-w-a+66)*p}px)`};
+
+function clearInput(focus=true){ // 変換途中でも確実に空にする
+  if(composing){composing=false;inp.blur()}
+  inp.value='';inp.classList.remove('ng');if(focus)inp.focus({preventScroll:true});
+}
+function draw(){ // 次のお題を選ぶ
+  if(G.review)return G.review.shift();
+  const l=S.set.l!=='m'?S.set.l:G.t<len()/3?'w':G.t<len()*2/3?'p':'s';
+  const bag=G.bag[l]??=[];
+  if(!bag.length)bag.push(...shuffle(Q.filter(q=>q.l===l&&q.g===S.set.g)));
+  return bag.pop();
+}
+function next(){
+  const q=draw();if(!q)return finish();
+  G.q=q;G.qt=0;G.miss=false;G.dur=(1.2+q.keys/3.5+q.runs*.9)*(G.review?2.2:SP[S.set.v]);
+  G.el=slip(q);place(G.el,0);
+}
+function begin(review){
+  cancelAnimationFrame(raf);run.innerHTML='';$('pop').textContent='';save();
+  G={t:0,on:false,score:0,combo:0,max:0,ok:0,first:0,judged:0,keys:0,bs:0,lost:0,skip:0,bag:{},log:[],bad:new Set(),review:review?shuffle([...review]):null,paused:false};
+  $('pause').hidden=true;show('play');$('tl').textContent=review?'残り問題':'残り';
+  clearInput();next();hud();say(/[!-~]/.test(G.q.text)?'お題に合わせて半角と日本語を切り替えます。打ち始めるとスタート':'日本語入力をオンにして、打ち始めるとスタート');
+  last=performance.now();raf=requestAnimationFrame(tick);
+}
+const say=t=>$('msg').textContent=t;
+const hud=()=>{$('time').textContent=G.review?G.review.length+1:Math.ceil(len()-G.t);$('score').textContent=G.score;$('combo').textContent=G.combo};
+function tick(now){
+  if(!G||G.paused||scene!=='play')return;
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(G.on){G.t+=dt;G.qt+=dt;
+    if(!G.review&&G.t>=len())return finish();
+    place(G.el,Math.min(1,G.qt/G.dur));$('belt').firstChild.style.backgroundPositionX=-(G.t*70%48)+'px';
+    if(G.qt>=G.dur)lost();
+    if(scene!=='play')return;hud();
+  }
+  raf=requestAnimationFrame(tick);
+}
+function fly(e,mark,ng){ // 判子を押して退場。次のお題は待たせない
+  e.classList.add('ghost');if(ng)e.classList.add('ng');e.insertAdjacentHTML('beforeend','<b>'+mark+'</b>');
+  const x=e.style.transform,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(still)return setTimeout(()=>e.remove(),250);
+  const up=ng?40:-(e.offsetHeight+4); // 正解の書類は次のお題の上へよけて、判子を見せる
+  e.animate([{transform:x,offset:0},{transform:x+` translateY(${up}px)`,offset:.12,easing:'linear'},{transform:x+` translateY(${up}px)`,offset:.72,easing:'ease-in'},{transform:x+(ng?' translateY(300px) rotate(9deg)':' translateY(-460px) rotate(-5deg)')}],{duration:ng?520:850}).onfinish=()=>e.remove();
+}
+function correct(){
+  const q=G.q,f=!G.miss;G.ok++;
+  if(f){G.first++;G.combo++;G.max=Math.max(G.max,G.combo)}
+  G.judged+=f?1:0;
+  const pt=Math.round(q.keys*10*(f?1+Math.min(G.combo-1,20)*.05:.5));G.score+=pt;
+  fly(G.el,'済');sPin();mas('hit');pop('+'+pt+(f&&G.combo>1?'　'+G.combo+'コンボ':''));say('');
+  if(G.review&&!f)G.review.push(q);
+  G.done=true;setTimeout(()=>{if(!G||scene!=='play')return;G.done=false;clearInput()},0);next();hud();
+}
+function wrong(c){
+  const q=G.q;G.combo=0;G.log.push([q.text,c]);G.bad.add(q);
+  if(!G.miss){G.miss=true;G.judged++}
+  sBuu();mas('bad');
+  if(S.set.d==='s'&&!G.review){
+    G.score=Math.max(0,G.score-50);fly(G.el,'誤',true);pop('−50');say('正しくは「'+q.text+'」');
+    G.done=true;setTimeout(()=>{if(!G||scene!=='play')return;G.done=false;clearInput()},0);next();
+  }else mark();
+  hud();
+}
+const hint=(c,t)=>{ // 半角英数のお題では、何が違うかを伝える
+  const n=c.normalize('NFKC');
+  return n!==c&&t.startsWith(n)?'英数字は半角で入力してください':t.toLowerCase().startsWith(n.toLowerCase())?'大文字と小文字が違います':'赤い部分を直してください'};
+function mark(){ // 間違いの位置を示す
+  const c=inp.value,t=G.q.text;let i=0;while(i<c.length&&c[i]===t[i])i++;
+  const ng=i<c.length;inp.classList.toggle('ng',ng);
+  if(ng)$('msg').innerHTML=esc(c.slice(0,i))+'<em>'+esc(c.slice(i))+'</em>　'+hint(c,t);else if(G.miss)say('');
+}
+function lost(){
+  const q=G.q;G.lost++;G.combo=0;G.el.remove();sShred();mas('bad');pop('裁断');say('間に合わず「'+q.text+'」');G.bad.add(q);
+  if(G.review)G.review.push(q);
+  clearInput();next();
+}
+function skip(){if(!G||G.done||G.paused||!G.on)return inp.focus();G.skip++;G.el.remove();say('スキップ「'+G.q.text+'」');clearInput();next();if(scene==='play')hud()}
+function pause(){if(scene!=='play'||G.paused)return;clearInput(false);G.paused=true;$('pause').hidden=false;$('resume').focus()}
+function resume(){G.paused=false;$('pause').hidden=true;last=performance.now();clearInput();raf=requestAnimationFrame(tick)}
+function home(){cancelAnimationFrame(raf);G=null;$('pause').hidden=true;clearInput(false);run.innerHTML='';$('pop').textContent='';show('home');best();demo();$('start').focus({preventScroll:true})}
+function demo(){run.innerHTML='';place(slip(Q.find(q=>q.text==='意志が固い')),.22)}
+// 選んでいる設定の得点を折れ線で描く。設定画面と結果画面で同じグラフを使う
+let pts=[];
+function chart(){
+  const tr=$('trend');if(scene==='over')$('cols').after(tr);else $('home').append(tr);
+  const r=S.rec[recKey()],h=r?.h??[],n=h.length,box=$('plot');
+  $('det').hidden=!n;$('tinfo').textContent=n?'今の設定での直近'+n+'回':'';$('tbl').innerHTML=h.map(v=>'<li>'+(+v)+'点</li>').join('');
+  if(!n){pts=[];box.innerHTML='<p style="margin:0;padding-top:70px;text-align:center">今の設定で1回遊ぶと、ここに得点の推移が出ます</p>';return}
+  const W=box.clientWidth,H=190,l=52,rt=28,t=30,b=26,raw=Math.max(...h,1),p=10**Math.floor(Math.log10(raw/4)),step=Math.max(1,[1,2,2.5,5,10].map(k=>k*p).find(s=>s*4>=raw)),top=Math.ceil(raw/step)*step;
+  const y=v=>H-b-(H-b-t)*v/top,x=i=>n===1?(l+W-rt)/2:l+14+(W-rt-l-28)*i/(n-1),bi=h.lastIndexOf(Math.max(...h));
+  pts=h.map((v,i)=>({x:x(i),y:y(v),v,ago:n-1-i}));
+  const lab=(i,s)=>{const q=pts[i],an=q.x>W-110?'end':q.x<l+60?'start':'middle';return `<text x="${an==='end'?Math.min(W-2,q.x+14):q.x}" y="${q.y-13}" text-anchor="${an}" font-weight="700">${s}</text>`};
+  box.innerHTML=`<svg role="img" aria-label="得点の推移。直近${n}回、最新${h[n-1]}点、最高${h[bi]}点">`
+   +Array.from({length:top/step+1},(_,k)=>k).map(k=>`<path d="M${l} ${y(k*step)}H${W-rt}" stroke="currentColor" stroke-opacity="${k?.18:.6}"/><text x="${l-8}" y="${y(k*step)+4}" text-anchor="end">${k*step}</text>`).join('')
+   +`<path d="M${pts.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L')}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`
+   +pts.map((q,i)=>`<circle cx="${q.x}" cy="${q.y}" r="${i===bi?7:4}" fill="var(--${i===bi?'stamp':'ink'})" stroke="var(--card)" stroke-width="2"/>`).join('')
+   +lab(bi,(h[bi]===r.best?'自己ベスト ':'30回の最高 ')+h[bi])+(n>1?`<text x="${pts[0].x}" y="${H-6}" text-anchor="middle">${n-1}回前</text>`:'')+`<text x="${pts[n-1].x}" y="${H-6}" text-anchor="middle">${scene==='over'?'今回':'最新'}</text>`
+   +'<path id="cur" stroke="var(--ink)" stroke-dasharray="3 3"/></svg><div id="tip" hidden></div>';
+}
+$('plot').addEventListener('pointermove',e=>{if(!pts.length)return;const b=$('plot').getBoundingClientRect(),mx=e.clientX-b.left,q=pts.reduce((a,c)=>Math.abs(c.x-mx)<Math.abs(a.x-mx)?c:a);
+  $('cur').setAttribute('d',`M${q.x} 30V164`);const t=$('tip');t.hidden=false;t.textContent=(q.ago?q.ago+'回前':scene==='over'?'今回':'最新')+'　'+q.v+'点';t.style.left=Math.max(60,Math.min(b.width-60,q.x))+'px'});
+$('plot').addEventListener('pointerleave',()=>{if(pts.length){$('tip').hidden=true;$('cur').removeAttribute('d')}});
+function best(){$('trend').hidden=false;chart();const r=S.rec[recKey()];$('best').textContent=r?'この設定の自己ベスト '+r.best+'点':'この設定の記録はまだありません'}
+
+// ---- 結果 ----
+function finish(){
+  sEnd();
+  cancelAnimationFrame(raf);clearInput(false);show('over');run.innerHTML='';$('pop').textContent='';
+  ready=performance.now()+900;inp.blur();setTimeout(()=>{if(scene==='over')$('retry').focus({preventScroll:true})},900);
+  const R=!!G.review,sec=Math.max(1,G.t);let note='';
+  if(!R){const k=recKey(),r=S.rec[k]??={best:0,h:[]};
+    note=G.score>r.best?(r.best?'自己ベスト更新（これまで '+r.best+'点）':'この設定の初記録'):'自己ベスト '+r.best+'点';
+    r.best=Math.max(r.best,G.score);r.h=[...r.h,G.score].slice(-30);save();
+    chart();
+  }
+  $('trend').hidden=R;$('ot').textContent=R?'復習完了':'得点';$('os').textContent=R?G.ok+'問':G.score;$('on').textContent=note;
+  $('stat').innerHTML=[['正解',G.ok+'問'],['一発変換率',G.judged?Math.round(G.first/G.judged*100)+'%':'なし'],['最大コンボ',G.max],['打鍵速度',(G.keys/sec).toFixed(1)+' 打/秒'],['打ち直し',G.bs+'回'],['裁断・スキップ',G.lost+'・'+G.skip]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  $('miss').innerHTML=G.log.length?G.log.map(([a,b])=>`<li>${esc(a)} → <s>${esc(b)}</s></li>`).join(''):'<li>ありません</li>';
+  $('rev').hidden=!G.bad.size;$('rev').textContent='間違い・裁断の'+G.bad.size+'問を復習';
+}
+
+// ---- 入力（IME） ----
+const live=()=>scene==='play'&&G&&!G.paused&&!G.done;
+const startClock=()=>{if(live()&&!G.on){G.on=true;last=performance.now();say('')}};
+inp.addEventListener('compositionstart',()=>{composing=true;startClock()});
+inp.addEventListener('compositionend',e=>{
+  if(!composing){if(scene==='play')setTimeout(()=>{if(!composing)inp.value=''},0);return} // 強制クリア後の残り
+  composing=false;if(!live())return;
+  const c=inp.value.replace(/\s/g,'').normalize('NFC');
+  if(c!==inp.value)setTimeout(()=>{if(!composing&&live()){inp.value=inp.value.replace(/\s/g,'');mark()}},0);
+  if(c!==G.q.text&&!e.data?.trim())return; // 空白だけの確定や変換の取り消しは判定しない
+  if(c===G.q.text)correct();else if(!G.q.text.startsWith(c))wrong(c);else mark();
+});
+inp.addEventListener('input',e=>{
+  if(composing||e.isComposing||!live())return;
+  const v=inp.value,t=G.q.text;
+  if(/[!-~]/.test(t)){ // 半角英数まじりのお題：直接入力も受け付ける
+    const x=v.replace(/\s/g,'');let i=0;while(i<x.length&&x[i]===t[i])i++;
+    if(x)startClock();
+    if(i<x.length&&i<t.length&&!/[!-~]/.test(t[i])&&/^[!-~]+$/.test(x.slice(i))){inp.value=x.slice(0,i);inp.classList.remove('ng');say('ここからは日本語です。半角/全角キーで切り替えてください');return}
+    if(x!==v)inp.value=x;
+    if(x===t)correct();else mark();
+    return;
+  }
+  const w=v.replace(/[\s\x21-\x7e]/g,'');
+  if(w!==v){inp.value=w;if(/[a-z]/i.test(v))say('日本語入力がオフのようです。半角/全角キーでオンにしてください');return}
+  if(v===G.q.text){startClock();correct()}else mark();
+});
+inp.addEventListener('keydown',e=>{
+  if(!live())return;
+  if(!e.repeat&&/^(Key|Digit)|^(Minus|Period|Semicolon|Equal)$/.test(e.code)&&!e.ctrlKey&&!e.altKey&&!e.metaKey)G.keys++;
+  if(e.code==='Backspace'&&!e.repeat)G.bs++;
+  if(e.isComposing||e.keyCode===229||composing){if(e.key==='Tab'||e.code==='Tab')e.preventDefault();return}
+  if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();skip()}
+  if(e.key==='Escape'){e.preventDefault();if(inp.value){inp.value='';mark()}else pause()}
+});
+inp.addEventListener('paste',e=>e.preventDefault());inp.addEventListener('drop',e=>e.preventDefault());
+addEventListener('blur',()=>{if(scene==='play'&&G.on)pause()});
+addEventListener('resize',()=>{if(scene==='home'){demo();chart()}else if(scene==='over'){if(!$('trend').hidden)chart()}else if(live())G.el.style.fontSize=size(G.q)});
+stage.addEventListener('click',()=>{if(live())inp.focus()});
+
+// ---- 画面操作 ----
+const on=(i,f)=>$(i).addEventListener('click',f);
+const okNow=()=>performance.now()>ready;
+on('start',()=>begin());on('retry',()=>{if(!okNow())return;const s=G.src;begin(s?[...s]:null);if(s)G.src=s});
+on('rev',()=>{if(!okNow())return;const b=[...G.bad];begin(b);G.src=new Set(b)});on('back',()=>okNow()&&home());
+on('resume',resume);on('again',()=>{const s=G.src;begin(s?[...s]:null);if(s)G.src=s});on('quit',home);on('skip',skip);on('stop',pause);
+on('snd',()=>{S.snd=!S.snd;snd();save();if(live())inp.focus()});
+const snd=()=>{$('snd').textContent='音 '+(S.snd?'オン':'オフ');$('snd').setAttribute('aria-pressed',S.snd)};
+document.addEventListener('keydown',e=>{
+  if(e.isComposing||e.repeat)return;
+  if(scene==='home'&&e.key==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();begin()}
+  else if(scene==='over'&&e.key==='Escape'&&okNow())home();
+  else if(scene==='over'&&e.key==='Enter'&&e.target.tagName!=='BUTTON'&&okNow()){e.preventDefault();$('retry').click()}
+});
+const note=()=>{$('gn').hidden=S.set.g!=='e';$('dn').textContent=OPT.d[2][S.set.d];stage.classList.toggle('norb',S.set.r==='n')};
+$('sets').innerHTML=Object.entries(OPT).map(([k,[n,o,d]])=>`<fieldset><legend>${n}</legend><div class="seg">${Object.entries(o).map(([v,t])=>`<label><input type="radio" id="o-${k}-${v}" name="${k}" value="${v}"${S.set[k]===v?' checked':''}><span>${t}</span></label>`).join('')}</div>${d?'<p class="note" id="dn"></p>':k==='g'?'<p class="note" id="gn" hidden>英数字は半角です。大文字と小文字も区別します。半角/全角キーで切り替えるか、変換中にF10キーを押して入力します</p>':''}</fieldset>`).join('');
+$('sets').addEventListener('change',e=>{S.set[e.target.name]=e.target.value;save();note();best()});
+$('sets').addEventListener('submit',e=>e.preventDefault());
+note();snd();home();document.fonts?.ready.then(()=>{if(scene==='home')demo()});
+}
+</script></body></html>
