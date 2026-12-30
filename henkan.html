@@ -90,7 +90,15 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:700;padding:0 0 4px}
 #tip{position:absolute;top:0;padding:4px 10px;background:var(--ink);color:var(--card);border-radius:6px;font-size:14px;white-space:nowrap;pointer-events:none;transform:translateX(-50%)}
 #trend summary{cursor:pointer;font-size:14px;min-height:32px;padding:6px 0}#tbl{margin:0;padding:0 0 6px 2em;columns:5 110px;font-size:14px}
 </style>
-<section id="trend"><h2>得点の推移<span id="tinfo"></span></h2><div id="plot"></div><details id="det"><summary>数字の一覧で見る</summary><ol id="tbl"></ol></details></section></section>
+<section id="trend"><h2>得点の推移<span id="tinfo"></span></h2><div id="plot"></div><details id="det"><summary>数字の一覧で見る</summary><ol id="tbl"></ol></details></section>
+<style>
+#keys{margin-top:22px;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:14px 16px 12px}#keys h2{margin:0 0 10px}
+#keys>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px 28px;align-items:start}
+#keys table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.5}#keys caption{text-align:left;font-weight:700;font-size:15px;padding-bottom:4px}
+#keys th,#keys td{border-top:1px solid color-mix(in srgb,var(--ink) 25%,transparent);padding:7px 0;text-align:left;vertical-align:top}#keys th{font-weight:400;white-space:nowrap;padding-right:14px;width:1%}
+#keys p{font-size:14px;margin:10px 0 0}
+</style>
+<section id="keys"><h2>Microsoft IMEのキー操作</h2><div><table><caption>入力の切り替え</caption><tbody><tr><th scope="row"><kbd>半角/全角</kbd></th><td>日本語入力のオンとオフ</td></tr><tr><th scope="row"><kbd>無変換</kbd></th><td>ひらがな、全角カタカナ、半角カタカナの順に切り替え</td></tr><tr><th scope="row"><kbd>Shift</kbd>+<kbd>無変換</kbd></th><td>半角英数と全角英数の切り替え</td></tr></tbody></table><table><caption>変換と確定</caption><tbody><tr><th scope="row"><kbd>Space</kbd></th><td>変換する。もう一度押すと次の候補</td></tr><tr><th scope="row"><kbd>Shift</kbd>+<kbd>Space</kbd></th><td>1つ前の候補に戻る</td></tr><tr><th scope="row"><kbd>←</kbd> <kbd>→</kbd></th><td>変換する文節を移動する</td></tr><tr><th scope="row"><kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd></th><td>文節の長さを変える</td></tr><tr><th scope="row"><kbd>Tab</kbd></th><td>予測候補を選ぶ</td></tr><tr><th scope="row"><kbd>Enter</kbd></th><td>確定する</td></tr><tr><th scope="row"><kbd>Esc</kbd></th><td>変換を取り消す</td></tr><tr><th scope="row"><kbd>変換</kbd></th><td>確定した直後に押すと、変換し直せる</td></tr></tbody></table><table><caption>確定前に文字の種類を変える</caption><tbody><tr><th scope="row"><kbd>F6</kbd></th><td>ひらがな</td></tr><tr><th scope="row"><kbd>F7</kbd></th><td>全角カタカナ</td></tr><tr><th scope="row"><kbd>F8</kbd></th><td>半角カタカナ</td></tr><tr><th scope="row"><kbd>F9</kbd></th><td>全角英数</td></tr><tr><th scope="row"><kbd>F10</kbd></th><td>半角英数。押すたびに小文字、大文字、先頭だけ大文字</td></tr></tbody></table></div><p>Windows標準の設定の場合です。ノートパソコンでは、F6からF10をFnキーと一緒に押すことがあります。ゲーム中、何も打っていないときのTabはスキップ、Escは一時停止です。</p></section></section>
 <style>
 #big{display:flex;gap:10px 30px;align-items:end;flex-wrap:wrap}#big .num{font-size:clamp(46px,9vw,76px);line-height:1}#big p{margin:0;font-weight:700}
 dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px 18px;margin:16px 0;padding:14px 0;border-block:2px solid var(--line)}dt{font-size:14px}dd{margin:0;font-size:24px;font-weight:700}
@@ -261,7 +269,7 @@ function demo(){run.innerHTML='';place(slip(Q.find(q=>q.text==='意志が固い'
 // 選んでいる設定の得点を折れ線で描く。設定画面と結果画面で同じグラフを使う
 let pts=[];
 function chart(){
-  const tr=$('trend');if(scene==='over')$('cols').after(tr);else $('home').append(tr);
+  const tr=$('trend');if(scene==='over')$('cols').after(tr);else $('keys').before(tr);
   const r=S.rec[recKey()],h=r?.h??[],n=h.length,box=$('plot');
   $('det').hidden=!n;$('tinfo').textContent=n?'今の設定での直近'+n+'回':'';$('tbl').innerHTML=h.map(v=>'<li>'+(+v)+'点</li>').join('');
   if(!n){pts=[];box.innerHTML='<p style="margin:0;padding-top:70px;text-align:center">今の設定で1回遊ぶと、ここに得点の推移が出ます</p>';return}
